@@ -1,13 +1,27 @@
-from controller import Controller
+import time
+
+import enums as e
+from controllers.rand_controller import RandController
 from game import Game
 
-game = Game()
+wins = dict()
+for item in e.PlayerColor:
+    wins[item] = 0
 
-player_count = 5
-players = []
-for _ in range(player_count):
-    players.append(Controller())
+before = time.time()
+for i in range(500):
+    game = Game()
 
-winner = game.start(players)
+    players = [
+        RandController(),
+        RandController()
+    ]
 
-print("The winner is " + winner.name)
+    winner = game.start(players)
+    wins[winner] += 1
+
+    # print("The winner is " + winner.name)
+    # print(game.scores)
+after = time.time()
+print("Time taken: " + str(after - before))
+print(wins)

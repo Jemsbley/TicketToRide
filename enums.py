@@ -24,7 +24,7 @@ class PlayerColor(IntEnum):
     RED = auto()
 
 
-class DrawType(IntEnum):
+class DrawType(Enum):
     """ Defines the set of all possible draw types """
     DECK = auto()
     REVEALED = auto()

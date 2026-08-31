@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 import american_board as a
 import constants as c
-import controller
 import enums as e
+from controller import Controller
 from enums import PlayerColor
 from view import GameView
 
@@ -65,12 +65,14 @@ def _initialize_routes() -> list[RouteState]:
     return all_routes
 
 
+# TODO clean this up a lot. can make a lot more functions than currently are here. some of this is way too long and hard to read
+
 class Game:
     """ Defines the behaviors of the game """
 
     def __init__(self):
         """ Sets up the fields of the game"""
-        self.players: dict[e.PlayerColor, controller.Controller] = dict()
+        self.players: dict[e.PlayerColor, Controller] = dict()
         self.scores: dict[e.PlayerColor, int] = dict()
         self.longest_road_owner: e.PlayerColor = [col for col in e.PlayerColor][0]
         self.longest_road_length: int = 0
@@ -91,9 +93,8 @@ class Game:
         self.passes: int = 0
 
 
-    def start(self, players: list[controller.Controller]) -> PlayerColor:
+    def start(self, players: list[Controller], view: bool = False) -> PlayerColor:
         """ Starts and plays out the game """
-        # TODO make viewing conditional as an argument to this method
         if self.in_progress:
             raise ValueError("Game already started")
         if len(players) < 2 or len(players) > 5:
@@ -120,8 +121,9 @@ class Game:
         random.shuffle(self.tickets)
         for player in self.players.keys():
             self.player_tickets[player] = []
-            self.views[player] = GameView(player)
-            self.views[player].redraw(self._get_game_state(player))
+            if view:
+                self.views[player] = GameView(player)
+                self.views[player].redraw(self._get_game_state(player))
             self._draw_tickets(player, c.START_OF_GAME_TICKET_DRAW, c.START_OF_GAME_TICKET_REQUIRED_KEEP)
         while not self.is_ending:
             if self.passes == len(self.players.keys()):
@@ -129,8 +131,9 @@ class Game:
             self.player_turn = self.turn_cycle[self.player_turn]
             if self.player_turn == colors[0]:
                 self.turn_number += 1
-            for color in self.views.keys():
-                self.views.get(color).redraw(self._get_game_state(color))
+            if view:
+                for color in self.views.keys():
+                    self.views.get(color).redraw(self._get_game_state(color))
             action = self.players.get(self.player_turn).make_turn(self._get_game_state(self.player_turn))
             self._complete_action(self.player_turn, action)
             if self.trains_remaining[self.player_turn] <= 2:
@@ -140,15 +143,20 @@ class Game:
         self.turn_number += 1
         while not self.player_turn == final_turn:
             self.player_turn = self.turn_cycle[self.player_turn]
-            for color in self.views.keys():
-                self.views.get(color).redraw(self._get_game_state(color))
+            if view:
+                for color in self.views.keys():
+                    self.views.get(color).redraw(self._get_game_state(color))
             action = self.players.get(self.player_turn).make_turn(self._get_game_state(self.player_turn))
             self._complete_action(self.player_turn, action)
+        # TODO check which tickets are complete, add/sub points per
+        # Begin at the starting city for each ticket, BFS on solely routes of this players color. if search ends, no route, if we find the end city, get points
         first = None
-        max = -1
+        max_score = -1
         for item in self.scores.keys():
-            if self.scores[item] > max:
+            this_score = self.scores[item]
+            if this_score > max_score:
                 first = item
+                max_score = this_score
         return first
 
 
@@ -163,7 +171,7 @@ class Game:
             if isinstance(action, e.DrawType):
                 self.hands[color].append(self._draw_from_deck())
                 if not drawn_once and (len(self.deck) + len(self.withdraw_pile) > 0 or len(self.revealed_cards) > 0):
-                    self._complete_action(color, self.players.get(color).draw_trains(self._get_game_state(color)), drawn_once = True)
+                    self._complete_action(color, self.players.get(color).draw_trains(self._get_game_state(color)), drawn_once = True, can_draw_wild = False)
                 return 0
             else:
                 card = self.revealed_cards.pop(action)
@@ -174,7 +182,7 @@ class Game:
                     self._complete_action(color, self.players.get(color).draw_trains(self._get_game_state(color)),
                                           False)
                     return 0
-                elif not can_draw_wild:
+                elif card == e.Card.WILD and not can_draw_wild:
                     raise ValueError("Cannot draw wild card right now")
                 return 0
         elif isinstance(action, e.DrawTickets):
