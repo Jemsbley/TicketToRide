@@ -193,7 +193,6 @@ class Game:
 
     def _complete_action(self, color: e.PlayerColor, action: Action, can_draw_wild: bool = True, drawn_once: bool = False) -> int:
         """ Attempts to complete a turn action provided by a player. Returns 0 on success and 1 on failure """
-        #TODO YOU CANT CLAIM THE OTHER HALF OF A ROUTE YOU HAVE HALF OF
         if isinstance(action, e.Pass):
             self.passes += 1
             return 0
@@ -226,7 +225,7 @@ class Game:
                 rs = self.routes[index]
                 if (rs.route.start == action.start and rs.route.end == action.end) or (
                         rs.route.end == action.start and rs.route.start == action.end):
-                    if rs.claims.get(action.path_color) is not None or color in rs.claims.keys(): return 1
+                    if rs.claims.get(action.path_color) is not None or color in rs.claims.values(): return 1
                     rs_found = rs
                     break
             if not self._cards_sufficient(rs_found.route, action.path_color, action.cards):

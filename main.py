@@ -2,7 +2,7 @@ import time
 
 import enums as e
 from controllers.asap_long_controller import ASAPLongController
-from controllers.hoarder_rand_controller import HoarderRandController
+from controllers.hoarder_al_controller import HoarderALController
 from controllers.rand_controller import RandController
 from game import Game
 
@@ -20,7 +20,7 @@ for i in range(1):
     players = [
         RandController(),
         ASAPLongController(),
-        HoarderRandController()
+        HoarderALController()
     ]
 
     winner = game.start(players)

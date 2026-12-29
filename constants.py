@@ -16,7 +16,7 @@ WILD_REDRAW_COUNT = 3 # If at any point the number of face up cards equals this 
 MAX_CARDS_PER_TURN_DRAWN = 2 # A player may draw this many cards should they draw trains during their turn (except for wild rules)
 TICKETS_DRAWN_DURING_TURN = 3 # A player must draw this many tickets if they choose to draw tickets during their turn
 TICKETS_REQUIRED_KEEP_DURING_TURN = 1 # The amount of tickets you are required to keep after drawing tickets during your turn
-MAX_TRAINS_FOR_GAME_END = 2 # When a player has this many trains remaining, the game cycles one more turn and ends.
+MAX_TRAINS_FOR_GAME_END = 2 # When a player has at most this many trains remaining, the game cycles one more turn and ends.
 
 # Scoring system values
 LONGEST_PATH_BONUS = 10 # The player with the longest continuous path at the end of the game receives this many points

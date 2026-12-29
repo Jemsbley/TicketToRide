@@ -4,8 +4,8 @@ import game as g
 from controller import Controller
 
 
-class HoarderRandController(Controller):
-    """ Defines the behaviors of a controller that will complete random actions """
+class HoarderALController(Controller):
+    """ Defines the behaviors of a controller that will hoard cards for the first 22 turn then take the longest route possible every turn until the game end"""
 
     def __init__(self):
         return
