@@ -26,7 +26,7 @@ class HoarderALController(Controller):
 
     # Receive the full game state and picks a random action to take
     def make_turn(self, gamestate: g.PlayerPerspectiveGameState) -> g.Action:
-        if gamestate.turn_number < 22:
+        if gamestate.turn_number < 22 or len(gamestate.my_hand) == 0:
             if gamestate.deck_left == 0:
                 if len(gamestate.revealed_cards) == 0:
                     return e.Pass.PASS
@@ -53,7 +53,7 @@ class HoarderALController(Controller):
             to_return[i] = list()
         for route in gamestate.routes:
             for item in route.claims.keys():
-                if route.claims[item] is None and route not in to_return.get(route.route.length):
+                if route.claims[item] is None and gamestate.player_turn not in route.claims.values() and route not in to_return.get(route.route.length):
                     to_return.get(route.route.length).append(route)
         return to_return
 

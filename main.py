@@ -14,7 +14,7 @@ winning_avg = 0
 overall_avg = 0
 avg_game_length = 0
 before = time.time()
-for i in range(1):
+for i in range(500):
     game = Game()
 
     players = [

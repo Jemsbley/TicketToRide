@@ -52,7 +52,7 @@ class ASAPLongController(Controller):
             to_return[i] = list()
         for route in gamestate.routes:
             for item in route.claims.keys():
-                if route.claims[item] is None and route not in to_return.get(route.route.length):
+                if route.claims[item] is None and gamestate.player_turn not in route.claims.values() and route not in to_return.get(route.route.length):
                     to_return.get(route.route.length).append(route)
         return to_return
 

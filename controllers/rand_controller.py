@@ -28,7 +28,6 @@ class RandController(Controller):
 
     # Receive the full game state and picks a random action to take
     def make_turn(self, gamestate: g.PlayerPerspectiveGameState) -> g.Action:
-
         choices = [0, 1, 2]
         while True:
             if len(choices) == 0:
@@ -66,7 +65,7 @@ class RandController(Controller):
         to_return: list[g.RouteState] = []
         for route in gamestate.routes:
             for item in route.claims.keys():
-                if route.claims[item] is None and route not in to_return:
+                if route.claims[item] is None and gamestate.player_turn not in route.claims.values() and route not in to_return:
                     to_return.append(route)
         return to_return
 
