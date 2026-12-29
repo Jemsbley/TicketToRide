@@ -36,8 +36,6 @@ class PlayerPerspectiveGameState:
     """ Defines the state of a game from a scoped individual player perspective """
     players: list[e.PlayerColor]
     scores: dict[e.PlayerColor, int]
-    longest_road_owner: e.PlayerColor
-    longest_road_length: int
     my_hand: list[e.Card]
     trains_remaining: dict[e.PlayerColor, int]
     my_tickets: list[a.Ticket]
@@ -74,8 +72,7 @@ class Game:
         """ Sets up the fields of the game"""
         self.players: dict[e.PlayerColor, Controller] = dict()
         self.scores: dict[e.PlayerColor, int] = dict()
-        self.longest_road_owner: e.PlayerColor = [col for col in e.PlayerColor][0]
-        self.longest_road_length: int = 0
+        self.longest_routes: dict[e.PlayerColor, int] = dict()
         self.hands: dict[e.PlayerColor, list[e.Card]] = dict()
         self.trains_remaining: dict[e.PlayerColor, int] = dict()
         self.player_tickets: dict[e.PlayerColor, list[a.Ticket]] = dict()
@@ -83,6 +80,8 @@ class Game:
         self.revealed_cards: list[e.Card] = []
         self.withdraw_pile: list[e.Card] = []
         self.tickets: list[a.Ticket] = []
+        self.tickets_complete: dict[e.PlayerColor, int] = dict()
+        self.tickets_incomplete: dict[e.PlayerColor, int] = dict()
         self.player_turn: e.PlayerColor = [col for col in e.PlayerColor][0]
         self.turn_cycle: dict[e.PlayerColor, e.PlayerColor] = dict()
         self.routes: list[RouteState] = []
@@ -148,10 +147,42 @@ class Game:
                     self.views.get(color).redraw(self._get_game_state(color))
             action = self.players.get(self.player_turn).make_turn(self._get_game_state(self.player_turn))
             self._complete_action(self.player_turn, action)
-        # TODO check which tickets are complete, add/sub points per
+        for player in self.players.keys():
+            self.tickets_complete[player] = 0
+            self.tickets_incomplete[player] = 0
+            routes = [routestate.route for routestate in self.routes if player in routestate.claims]
+            for ticket in self.player_tickets[player]:
+                ticket_complete = False
+                end = ticket.end
+                connected = [route for route in routes if route.end == ticket.start or route.start == ticket.start]
+                seen = []
+                while len(connected) > 0:
+                    item = connected.pop(0)
+                    seen.append(item)
+                    if item.start == end or item.end == end:
+                        ticket_complete = True
+                        break
+                    to_extend = [route for route in routes if (route.end == item.start or route.start == item.start) and route not in seen]
+                    connected.extend(to_extend)
+                if ticket_complete:
+                    self.scores[player] += ticket.value
+                    self.tickets_complete[player] += 1
+                else:
+                    self.scores[player] -= ticket.value
+                    self.tickets_incomplete[player] += 1
+
+        self._assign_longest_route()
+        longest_route = 0
+        longest_owner = None
+        for player in self.longest_routes.keys():
+            if longest_route < self.longest_routes[player]:
+                longest_route = self.longest_routes[player]
+                longest_owner = player
+        self.scores[longest_owner] += 10
+
         # Begin at the starting city for each ticket, BFS on solely routes of this players color. if search ends, no route, if we find the end city, get points
         first = None
-        max_score = -1
+        max_score = -10000
         for item in self.scores.keys():
             this_score = self.scores[item]
             if this_score > max_score:
@@ -162,6 +193,7 @@ class Game:
 
     def _complete_action(self, color: e.PlayerColor, action: Action, can_draw_wild: bool = True, drawn_once: bool = False) -> int:
         """ Attempts to complete a turn action provided by a player. Returns 0 on success and 1 on failure """
+        #TODO YOU CANT CLAIM THE OTHER HALF OF A ROUTE YOU HAVE HALF OF
         if isinstance(action, e.Pass):
             self.passes += 1
             return 0
@@ -207,20 +239,39 @@ class Game:
                 self.hands[color].remove(card)
             self.scores[color] += c.PATH_LENGTH_POINTS[rs_found.route.length]
             self.trains_remaining[color] -= rs_found.route.length
-            # TODO calculate longest route and determine if we need to reassign the bonus
             return 0
         else:
             raise ValueError("Invalid action")
 
 
-    def _determine_if_new_longest_route(self, route: a.Route, color: e.PlayerColor) -> int:
-        """ Determines if the addition of the given route to the player's claims gives them the longest route.
-        Returns the length of this player's longest route including this new route. This player can only acquire
-        longest route through the newest addition, so we can always check a DFS starting from this
-        route's start and end."""
-        # TODO idk if this is correct. make logic for figuring out player's longest route
-        players_routes = [rs.route for rs in self.routes if color in rs.claims.keys()]
-        return route.length
+    def _assign_longest_route(self) -> None:
+        """ Determines who holds the longest route and saves that value. This happens after the game ends """
+        for player in self.players.keys():
+            player_routes = [rs.route for rs in self.routes if player in rs.claims.values()]
+            longest_route = []
+            for route in player_routes:
+                to_check = [r.start for r in player_routes if r != route and (r.end == route.end or r.end == route.start)]
+                to_check.extend([r.end for r in player_routes if r != route and (r.start == route.start or r.start == route.end)])
+                longest_route.append(route.length + self._recur_route(player_routes, [route], to_check.copy()))
+            self.longest_routes[player] = max(longest_route)
+
+
+    def _recur_route(self, routes: list[a.Route], seen: list[a.Route], to_check: list[a.City]) -> int:
+        """ Recursively traverse the connected component from this route and find the longest route """
+        while to_check:
+            next = to_check.pop(0)
+            edges = [edge for edge in routes if (edge.start == next or edge.end == next) and edge not in seen]
+            maxes = [0]
+            for edge in edges:
+                new_next = [r.start for r in routes if (r.end == edge.end and edge.end != next) or (r.end == edge.start and edge.start != next)]
+                new_next.extend([r.end for r in routes if (r.start == edge.start and edge.start != next) or (r.start == edge.end and edge.end != next)])
+                new_seen = seen.copy()
+                new_seen.append(edge)
+                maxes.append(edge.length + self._recur_route(routes, new_seen, new_next))
+            return max(maxes)
+        return 0
+
+
 
 
     def _cards_sufficient(self, route: a.Route, color: e.Card, cards: list[e.Card]) -> bool:
@@ -267,8 +318,6 @@ class Game:
         return PlayerPerspectiveGameState(
             [col for col in self.players.keys()],
             self.scores.copy(),
-            self.longest_road_owner,
-            self.longest_road_length,
             self.hands.get(color).copy(),
             self.trains_remaining.copy(),
             self.player_tickets.get(color).copy(),
